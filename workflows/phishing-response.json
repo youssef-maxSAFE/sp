@@ -1,0 +1,140 @@
+{
+  "name": "Phishing Response Automation",
+  "description": "Automated workflow for phishing incident response - enrichment, containment, and notification",
+  "trigger_type": "event",
+  "trigger_config": {
+    "event": "incident_created",
+    "conditions": {
+      "category": "Phishing"
+    }
+  },
+  "variables": {
+    "siem_integration_id": 1,
+    "edr_integration_id": 2,
+    "firewall_integration_id": 3,
+    "virustotal_integration_id": 4,
+    "notification_recipients": [1, 2, 3]
+  },
+  "nodes": [
+    {
+      "id": "trigger_1",
+      "type": "siem_alert",
+      "name": "New Phishing Incident",
+      "position": { "x": 100, "y": 200 },
+      "config": {}
+    },
+    {
+      "id": "enrich_1",
+      "type": "api_call",
+      "name": "Get Email Logs",
+      "position": { "x": 300, "y": 200 },
+      "config": {
+        "integration_id": "{{siem_integration_id}}",
+        "endpoint": "/api/v1/search",
+        "method": "POST",
+        "params": {
+          "query": "sender:{{incident.iocs.sender_address}}",
+          "time_range": "-24h"
+        }
+      }
+    },
+    {
+      "id": "enrich_2",
+      "type": "lookup_ioc",
+      "name": "Check Sender Reputation",
+      "position": { "x": 500, "y": 150 },
+      "config": {
+        "ioc_type": "domain",
+        "ioc_value": "{{incident.iocs.sender_domain}}"
+      }
+    },
+    {
+      "id": "enrich_3",
+      "type": "lookup_ioc",
+      "name": "Check URL Reputation",
+      "position": { "x": 500, "y": 250 },
+      "config": {
+        "ioc_type": "url",
+        "ioc_value": "{{incident.iocs.phishing_url}}"
+      }
+    },
+    {
+      "id": "condition_1",
+      "type": "if_else",
+      "name": "Is Malicious?",
+      "position": { "x": 700, "y": 200 },
+      "config": {
+        "condition": {
+          "left": "{{enrich_2.reputation.malicious}}",
+          "operator": "==",
+          "right": "true"
+        }
+      }
+    },
+    {
+      "id": "action_block",
+      "type": "block_ip",
+      "name": "Block Phishing Domain",
+      "position": { "x": 900, "y": 100 },
+      "config": {
+        "firewall_integration_id": "{{firewall_integration_id}}",
+        "ip": "{{enrich_2.ip_address}}",
+        "reason": "Phishing domain - Incident {{incident.incident_number}}"
+      }
+    },
+    {
+      "id": "action_update",
+      "type": "update_incident",
+      "name": "Update Incident Status",
+      "position": { "x": 900, "y": 200 },
+      "config": {
+        "status": "contained",
+        "severity": "high",
+        "enrichment_data": {
+          "sender_reputation": "{{enrich_2}}",
+          "url_reputation": "{{enrich_3}}",
+          "affected_users": "{{enrich_1.results}}"
+        }
+      }
+    },
+    {
+      "id": "notify_1",
+      "type": "notify_team",
+      "name": "Alert SOC Team",
+      "position": { "x": 1100, "y": 100 },
+      "config": {
+        "channel": "email",
+        "recipients": "{{notification_recipients}}",
+        "title": "🚨 Phishing Campaign Detected",
+        "message": "A phishing campaign has been detected and automatically contained.\n\nIncident: {{incident.incident_number}}\nSender: {{incident.iocs.sender_address}}\nAffected Users: {{enrich_1.results.length}}\n\nAction Taken: Domain blocked at perimeter firewall."
+      }
+    },
+    {
+      "id": "action_benign",
+      "type": "update_incident",
+      "name": "Mark as Low Risk",
+      "position": { "x": 900, "y": 300 },
+      "config": {
+        "status": "in_progress",
+        "severity": "low",
+        "enrichment_data": {
+          "sender_reputation": "{{enrich_2}}",
+          "url_reputation": "{{enrich_3}}",
+          "assessment": "Automated check indicates low risk - manual review recommended"
+        }
+      }
+    }
+  ],
+  "connections": [
+    { "source": "trigger_1", "target": "enrich_1" },
+    { "source": "enrich_1", "target": "enrich_2" },
+    { "source": "enrich_1", "target": "enrich_3" },
+    { "source": "enrich_2", "target": "condition_1" },
+    { "source": "enrich_3", "target": "condition_1" },
+    { "source": "condition_1", "sourceHandle": "true", "target": "action_block" },
+    { "source": "condition_1", "sourceHandle": "true", "target": "action_update" },
+    { "source": "action_update", "target": "notify_1" },
+    { "source": "condition_1", "sourceHandle": "false", "target": "action_benign" }
+  ],
+  "is_active": true
+}

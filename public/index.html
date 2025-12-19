@@ -1,0 +1,713 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AMṬṬA SOC — Security Operations Center</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=DM+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="/assets/css/main.css">
+</head>
+<body>
+    <div id="app">
+        <!-- Sidebar -->
+        <aside class="sidebar" id="sidebar">
+            <div class="sidebar-header">
+                <div class="logo">
+                    <svg viewBox="0 0 100 100" width="36" height="36">
+                        <defs>
+                            <linearGradient id="logoGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                                <stop offset="0%" stop-color="#d4a853"/>
+                                <stop offset="100%" stop-color="#c45c3e"/>
+                            </linearGradient>
+                        </defs>
+                        <polygon points="50,5 95,50 50,95 5,50" fill="none" stroke="url(#logoGrad)" stroke-width="3"/>
+                        <polygon points="50,20 80,50 50,80 20,50" fill="rgba(212, 168, 83, 0.15)" stroke="url(#logoGrad)" stroke-width="2"/>
+                        <polygon points="50,35 65,50 50,65 35,50" fill="url(#logoGrad)"/>
+                    </svg>
+                    <span>AMṬ<span class="mirrored">Ṭ</span>A SOC</span>
+                </div>
+                <button class="sidebar-toggle" onclick="toggleSidebar()">
+                    <i class="fas fa-bars"></i>
+                </button>
+            </div>
+            
+            <nav class="sidebar-nav">
+                <a href="#dashboard" class="nav-item active" data-view="dashboard">
+                    <i class="fas fa-chart-line"></i>
+                    <span>Dashboard</span>
+                </a>
+                <a href="#incidents" class="nav-item" data-view="incidents">
+                    <i class="fas fa-fire"></i>
+                    <span>Incidents</span>
+                    <span class="badge" id="incident-count">0</span>
+                </a>
+                <a href="#playbooks" class="nav-item" data-view="playbooks">
+                    <i class="fas fa-book"></i>
+                    <span>Playbooks</span>
+                </a>
+                <a href="#workflows" class="nav-item" data-view="workflows">
+                    <i class="fas fa-diagram-project"></i>
+                    <span>Workflows</span>
+                </a>
+                <a href="#integrations" class="nav-item" data-view="integrations">
+                    <i class="fas fa-plug"></i>
+                    <span>Integrations</span>
+                </a>
+                <a href="#threat-intel" class="nav-item" data-view="threat-intel">
+                    <i class="fas fa-skull-crossbones"></i>
+                    <span>Threat Intel</span>
+                </a>
+                <a href="#assets" class="nav-item" data-view="assets">
+                    <i class="fas fa-server"></i>
+                    <span>Assets</span>
+                </a>
+                <a href="#kpis" class="nav-item" data-view="kpis">
+                    <i class="fas fa-gauge-high"></i>
+                    <span>KPIs & Metrics</span>
+                </a>
+                <a href="#mitre" class="nav-item" data-view="mitre">
+                    <i class="fas fa-crosshairs"></i>
+                    <span>MITRE ATT&CK</span>
+                </a>
+                <a href="#raci" class="nav-item" data-view="raci">
+                    <i class="fas fa-users-gear"></i>
+                    <span>RACI Matrix</span>
+                </a>
+            </nav>
+            
+            <div class="sidebar-footer">
+                <a href="#settings" class="nav-item" data-view="settings">
+                    <i class="fas fa-cog"></i>
+                    <span>Settings</span>
+                </a>
+                <div class="user-info">
+                    <div class="avatar">
+                        <i class="fas fa-user"></i>
+                    </div>
+                    <div class="user-details">
+                        <span class="user-name">SOC Analyst</span>
+                        <span class="user-role">Tier 2</span>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <!-- Top Bar -->
+            <header class="topbar">
+                <div class="topbar-left">
+                    <button class="mobile-menu-btn" onclick="toggleSidebar()">
+                        <i class="fas fa-bars"></i>
+                    </button>
+                    <div class="search-box">
+                        <i class="fas fa-search"></i>
+                        <input type="text" placeholder="Search incidents, IOCs, assets..." id="global-search">
+                    </div>
+                </div>
+                <div class="topbar-right">
+                    <button class="topbar-btn" onclick="refreshData()">
+                        <i class="fas fa-sync-alt"></i>
+                    </button>
+                    <button class="topbar-btn notification-btn" onclick="toggleNotifications()">
+                        <i class="fas fa-bell"></i>
+                        <span class="notification-badge" id="notif-count">3</span>
+                    </button>
+                    <div class="status-indicator">
+                        <span class="status-dot online"></span>
+                        <span>Connected</span>
+                    </div>
+                </div>
+            </header>
+
+            <!-- Dashboard View -->
+            <section id="view-dashboard" class="view active">
+                <div class="view-header">
+                    <h1>Security Operations Dashboard</h1>
+                    <div class="view-actions">
+                        <select id="dashboard-timeframe" class="form-select">
+                            <option value="24h">Last 24 Hours</option>
+                            <option value="7d" selected>Last 7 Days</option>
+                            <option value="30d">Last 30 Days</option>
+                        </select>
+                        <button class="btn btn-primary" onclick="showModal('new-incident')">
+                            <i class="fas fa-plus"></i> New Incident
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Stats Cards -->
+                <div class="stats-grid">
+                    <div class="stat-card critical">
+                        <div class="stat-icon"><i class="fas fa-exclamation-circle"></i></div>
+                        <div class="stat-content">
+                            <span class="stat-value" id="stat-critical">0</span>
+                            <span class="stat-label">Critical Incidents</span>
+                        </div>
+                        <div class="stat-trend up">
+                            <i class="fas fa-arrow-up"></i> +2
+                        </div>
+                    </div>
+                    <div class="stat-card warning">
+                        <div class="stat-icon"><i class="fas fa-exclamation-triangle"></i></div>
+                        <div class="stat-content">
+                            <span class="stat-value" id="stat-high">0</span>
+                            <span class="stat-label">High Priority</span>
+                        </div>
+                        <div class="stat-trend down">
+                            <i class="fas fa-arrow-down"></i> -3
+                        </div>
+                    </div>
+                    <div class="stat-card info">
+                        <div class="stat-icon"><i class="fas fa-clock"></i></div>
+                        <div class="stat-content">
+                            <span class="stat-value" id="stat-mttr">--</span>
+                            <span class="stat-label">Avg MTTR (min)</span>
+                        </div>
+                    </div>
+                    <div class="stat-card success">
+                        <div class="stat-icon"><i class="fas fa-check-circle"></i></div>
+                        <div class="stat-content">
+                            <span class="stat-value" id="stat-sla">--%</span>
+                            <span class="stat-label">SLA Compliance</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Charts Row -->
+                <div class="charts-grid">
+                    <div class="chart-card">
+                        <div class="chart-header">
+                            <h3>Incidents Trend</h3>
+                            <div class="chart-legend">
+                                <span class="legend-item"><span class="dot critical"></span>Critical</span>
+                                <span class="legend-item"><span class="dot warning"></span>High</span>
+                                <span class="legend-item"><span class="dot info"></span>Medium</span>
+                            </div>
+                        </div>
+                        <div class="chart-container">
+                            <canvas id="trend-chart"></canvas>
+                        </div>
+                    </div>
+                    <div class="chart-card">
+                        <div class="chart-header">
+                            <h3>Incidents by Category</h3>
+                        </div>
+                        <div class="chart-container">
+                            <canvas id="category-chart"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Recent Incidents & Active Workflows -->
+                <div class="dashboard-panels">
+                    <div class="panel">
+                        <div class="panel-header">
+                            <h3><i class="fas fa-fire"></i> Recent Incidents</h3>
+                            <a href="#incidents" class="panel-link">View All</a>
+                        </div>
+                        <div class="panel-content">
+                            <table class="data-table compact">
+                                <thead>
+                                    <tr>
+                                        <th>ID</th>
+                                        <th>Title</th>
+                                        <th>Severity</th>
+                                        <th>Status</th>
+                                        <th>Assigned</th>
+                                        <th>SLA</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="recent-incidents-table">
+                                    <tr><td colspan="6" class="loading">Loading...</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                    <div class="panel">
+                        <div class="panel-header">
+                            <h3><i class="fas fa-bolt"></i> Active Automations</h3>
+                            <a href="#workflows" class="panel-link">View All</a>
+                        </div>
+                        <div class="panel-content">
+                            <div class="automation-list" id="active-automations">
+                                <div class="automation-item">
+                                    <div class="automation-icon running">
+                                        <i class="fas fa-sync fa-spin"></i>
+                                    </div>
+                                    <div class="automation-info">
+                                        <span class="automation-name">IOC Enrichment</span>
+                                        <span class="automation-status">Running for 2 incidents</span>
+                                    </div>
+                                </div>
+                                <div class="automation-item">
+                                    <div class="automation-icon completed">
+                                        <i class="fas fa-check"></i>
+                                    </div>
+                                    <div class="automation-info">
+                                        <span class="automation-name">IP Block Workflow</span>
+                                        <span class="automation-status">Completed 5 min ago</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Integration Health -->
+                <div class="panel full-width">
+                    <div class="panel-header">
+                        <h3><i class="fas fa-heartbeat"></i> Integration Health</h3>
+                    </div>
+                    <div class="panel-content">
+                        <div class="integration-health-grid" id="integration-health">
+                            <!-- Filled dynamically -->
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Incidents View -->
+            <section id="view-incidents" class="view">
+                <div class="view-header">
+                    <h1>Incidents</h1>
+                    <div class="view-actions">
+                        <div class="filter-group">
+                            <select id="filter-severity" class="form-select">
+                                <option value="">All Severities</option>
+                                <option value="critical">Critical</option>
+                                <option value="high">High</option>
+                                <option value="medium">Medium</option>
+                                <option value="low">Low</option>
+                            </select>
+                            <select id="filter-status" class="form-select">
+                                <option value="">All Status</option>
+                                <option value="new">New</option>
+                                <option value="assigned">Assigned</option>
+                                <option value="in_progress">In Progress</option>
+                                <option value="contained">Contained</option>
+                                <option value="closed">Closed</option>
+                            </select>
+                        </div>
+                        <button class="btn btn-primary" onclick="showModal('new-incident')">
+                            <i class="fas fa-plus"></i> New Incident
+                        </button>
+                    </div>
+                </div>
+                <div class="panel">
+                    <table class="data-table" id="incidents-table">
+                        <thead>
+                            <tr>
+                                <th>Incident #</th>
+                                <th>Title</th>
+                                <th>Category</th>
+                                <th>Severity</th>
+                                <th>Status</th>
+                                <th>Assigned</th>
+                                <th>Created</th>
+                                <th>SLA</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr><td colspan="9" class="loading">Loading incidents...</td></tr>
+                        </tbody>
+                    </table>
+                    <div class="pagination" id="incidents-pagination"></div>
+                </div>
+            </section>
+
+            <!-- Playbooks View -->
+            <section id="view-playbooks" class="view">
+                <div class="view-header">
+                    <h1>Playbooks</h1>
+                    <div class="view-actions">
+                        <button class="btn btn-primary" onclick="showModal('new-playbook')">
+                            <i class="fas fa-plus"></i> New Playbook
+                        </button>
+                    </div>
+                </div>
+                <div class="playbooks-grid" id="playbooks-grid">
+                    <!-- Filled dynamically -->
+                </div>
+            </section>
+
+            <!-- Workflows View -->
+            <section id="view-workflows" class="view">
+                <div class="view-header">
+                    <h1>Workflow Automations</h1>
+                    <div class="view-actions">
+                        <button class="btn btn-primary" onclick="showModal('new-workflow')">
+                            <i class="fas fa-plus"></i> New Workflow
+                        </button>
+                    </div>
+                </div>
+                <div class="workflow-builder-container">
+                    <div class="workflow-sidebar">
+                        <h4>Node Types</h4>
+                        <div class="node-palette">
+                            <div class="node-category">
+                                <h5>Triggers</h5>
+                                <div class="node-item" draggable="true" data-type="webhook">
+                                    <i class="fas fa-bolt"></i> Webhook
+                                </div>
+                                <div class="node-item" draggable="true" data-type="schedule">
+                                    <i class="fas fa-clock"></i> Schedule
+                                </div>
+                                <div class="node-item" draggable="true" data-type="siem_alert">
+                                    <i class="fas fa-bell"></i> SIEM Alert
+                                </div>
+                            </div>
+                            <div class="node-category">
+                                <h5>Actions</h5>
+                                <div class="node-item" draggable="true" data-type="http_request">
+                                    <i class="fas fa-globe"></i> HTTP Request
+                                </div>
+                                <div class="node-item" draggable="true" data-type="api_call">
+                                    <i class="fas fa-plug"></i> API Call
+                                </div>
+                                <div class="node-item" draggable="true" data-type="block_ip">
+                                    <i class="fas fa-ban"></i> Block IP
+                                </div>
+                                <div class="node-item" draggable="true" data-type="isolate_host">
+                                    <i class="fas fa-lock"></i> Isolate Host
+                                </div>
+                                <div class="node-item" draggable="true" data-type="lookup_ioc">
+                                    <i class="fas fa-search"></i> IOC Lookup
+                                </div>
+                                <div class="node-item" draggable="true" data-type="send_email">
+                                    <i class="fas fa-envelope"></i> Send Email
+                                </div>
+                                <div class="node-item" draggable="true" data-type="create_ticket">
+                                    <i class="fas fa-ticket"></i> Create Ticket
+                                </div>
+                            </div>
+                            <div class="node-category">
+                                <h5>Logic</h5>
+                                <div class="node-item" draggable="true" data-type="if_else">
+                                    <i class="fas fa-code-branch"></i> IF/ELSE
+                                </div>
+                                <div class="node-item" draggable="true" data-type="switch">
+                                    <i class="fas fa-random"></i> Switch
+                                </div>
+                                <div class="node-item" draggable="true" data-type="loop">
+                                    <i class="fas fa-redo"></i> Loop
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="workflow-canvas" id="workflow-canvas">
+                        <div class="canvas-placeholder">
+                            <i class="fas fa-project-diagram"></i>
+                            <p>Drag nodes here to build your workflow</p>
+                        </div>
+                    </div>
+                    <div class="workflow-properties" id="workflow-properties">
+                        <h4>Properties</h4>
+                        <p class="placeholder-text">Select a node to configure</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Integrations View -->
+            <section id="view-integrations" class="view">
+                <div class="view-header">
+                    <h1>Integrations</h1>
+                    <div class="view-actions">
+                        <button class="btn btn-primary" onclick="showModal('new-integration')">
+                            <i class="fas fa-plus"></i> Add Integration
+                        </button>
+                    </div>
+                </div>
+                <div class="integrations-grid" id="integrations-grid">
+                    <!-- Filled dynamically -->
+                </div>
+            </section>
+
+            <!-- Threat Intel View -->
+            <section id="view-threat-intel" class="view">
+                <div class="view-header">
+                    <h1>Threat Intelligence</h1>
+                    <div class="view-actions">
+                        <div class="ioc-lookup-form">
+                            <select id="ioc-type" class="form-select">
+                                <option value="ip">IP Address</option>
+                                <option value="domain">Domain</option>
+                                <option value="hash_sha256">Hash (SHA256)</option>
+                                <option value="url">URL</option>
+                            </select>
+                            <input type="text" id="ioc-value" class="form-input" placeholder="Enter IOC value...">
+                            <button class="btn btn-primary" onclick="lookupIoc()">
+                                <i class="fas fa-search"></i> Lookup
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                <div class="panel">
+                    <div class="panel-header">
+                        <h3>IOC Database</h3>
+                    </div>
+                    <table class="data-table" id="threat-intel-table">
+                        <thead>
+                            <tr>
+                                <th>Type</th>
+                                <th>Value</th>
+                                <th>Threat Type</th>
+                                <th>Confidence</th>
+                                <th>Severity</th>
+                                <th>Source</th>
+                                <th>Last Seen</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr><td colspan="7" class="loading">Loading...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- Assets View -->
+            <section id="view-assets" class="view">
+                <div class="view-header">
+                    <h1>Asset Inventory</h1>
+                    <div class="view-actions">
+                        <button class="btn btn-primary" onclick="showModal('new-asset')">
+                            <i class="fas fa-plus"></i> Add Asset
+                        </button>
+                    </div>
+                </div>
+                <div class="panel">
+                    <table class="data-table" id="assets-table">
+                        <thead>
+                            <tr>
+                                <th>Asset ID</th>
+                                <th>Hostname</th>
+                                <th>IP Address</th>
+                                <th>Type</th>
+                                <th>Criticality</th>
+                                <th>Owner</th>
+                                <th>Monitored</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr><td colspan="7" class="loading">Loading...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- KPIs View -->
+            <section id="view-kpis" class="view">
+                <div class="view-header">
+                    <h1>KPIs & Metrics</h1>
+                    <div class="view-actions">
+                        <button class="btn btn-secondary" onclick="generateMonthlyReport()">
+                            <i class="fas fa-file-pdf"></i> Generate Report
+                        </button>
+                    </div>
+                </div>
+                <div class="kpi-dashboard">
+                    <div class="kpi-cards" id="kpi-cards">
+                        <!-- Filled dynamically -->
+                    </div>
+                </div>
+            </section>
+
+            <!-- MITRE ATT&CK View -->
+            <section id="view-mitre" class="view">
+                <div class="view-header">
+                    <h1>MITRE ATT&CK Coverage</h1>
+                    <div class="view-actions">
+                        <button class="btn btn-secondary" onclick="exportMitreLayer()">
+                            <i class="fas fa-download"></i> Export Navigator Layer
+                        </button>
+                    </div>
+                </div>
+                <div class="mitre-container">
+                    <div class="panel">
+                        <div class="panel-header">
+                            <h3><i class="fas fa-th"></i> Tactics Heat Map</h3>
+                        </div>
+                        <div class="panel-content">
+                            <div class="mitre-matrix" id="mitre-matrix">
+                                <!-- Filled dynamically -->
+                            </div>
+                        </div>
+                    </div>
+                    <div class="mitre-stats">
+                        <div class="panel">
+                            <div class="panel-header">
+                                <h3>Top Techniques (Last 30 Days)</h3>
+                            </div>
+                            <div class="panel-content">
+                                <div id="top-techniques">
+                                    <!-- Filled dynamically -->
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- RACI View -->
+            <section id="view-raci" class="view">
+                <div class="view-header">
+                    <h1>RACI Matrix</h1>
+                </div>
+                <div class="panel">
+                    <table class="data-table raci-table" id="raci-table">
+                        <thead>
+                            <tr>
+                                <th>Activity</th>
+                                <th>SOC Manager</th>
+                                <th>Analyst T1</th>
+                                <th>Analyst T2</th>
+                                <th>Analyst T3</th>
+                                <th>RSSI</th>
+                                <th>POC</th>
+                                <th>IT Ops</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr><td colspan="8" class="loading">Loading...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Modals -->
+    <div class="modal-overlay" id="modal-overlay" onclick="closeModal()"></div>
+    
+    <!-- New Incident Modal -->
+    <div class="modal" id="modal-new-incident">
+        <div class="modal-header">
+            <h2>Create New Incident</h2>
+            <button class="modal-close" onclick="closeModal()">&times;</button>
+        </div>
+        <div class="modal-body">
+            <form id="new-incident-form">
+                <div class="form-group">
+                    <label>Title</label>
+                    <input type="text" name="title" class="form-input" required>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Category</label>
+                        <select name="category" class="form-select" required>
+                            <option value="">Select Category</option>
+                            <option value="Phishing">Phishing</option>
+                            <option value="Malware">Malware</option>
+                            <option value="Attaque">Attack</option>
+                            <option value="Authentifications">Authentication</option>
+                            <option value="Comportement suspect">Suspicious Behavior</option>
+                            <option value="Activité non légitime">Unauthorized Activity</option>
+                            <option value="Autres">Other</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Severity</label>
+                        <select name="severity" class="form-select" required>
+                            <option value="low">Low</option>
+                            <option value="medium" selected>Medium</option>
+                            <option value="high">High</option>
+                            <option value="critical">Critical</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>Description</label>
+                    <textarea name="description" class="form-textarea" rows="4"></textarea>
+                </div>
+                <div class="form-group">
+                    <label>Source</label>
+                    <select name="source" class="form-select">
+                        <option value="manual">Manual</option>
+                        <option value="siem">SIEM Alert</option>
+                        <option value="edr">EDR Detection</option>
+                        <option value="user_report">User Report</option>
+                        <option value="threat_intel">Threat Intel</option>
+                    </select>
+                </div>
+            </form>
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-secondary" onclick="closeModal()">Cancel</button>
+            <button class="btn btn-primary" onclick="submitIncident()">Create Incident</button>
+        </div>
+    </div>
+
+    <!-- New Integration Modal -->
+    <div class="modal" id="modal-new-integration">
+        <div class="modal-header">
+            <h2>Add Integration</h2>
+            <button class="modal-close" onclick="closeModal()">&times;</button>
+        </div>
+        <div class="modal-body">
+            <form id="new-integration-form">
+                <div class="form-group">
+                    <label>Integration Type</label>
+                    <select name="type" class="form-select" id="integration-type" onchange="showIntegrationOptions()">
+                        <option value="">Select Type</option>
+                        <option value="siem">SIEM</option>
+                        <option value="edr">EDR</option>
+                        <option value="ndr">NDR</option>
+                        <option value="soar">SOAR</option>
+                        <option value="firewall">Firewall</option>
+                        <option value="threat_intel">Threat Intelligence</option>
+                        <option value="custom">Custom</option>
+                    </select>
+                </div>
+                <div id="integration-vendor-options" style="display:none;">
+                    <div class="form-group">
+                        <label>Vendor</label>
+                        <select name="vendor" class="form-select" id="integration-vendor">
+                            <!-- Populated dynamically -->
+                        </select>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>Name</label>
+                    <input type="text" name="name" class="form-input" required>
+                </div>
+                <div class="form-group">
+                    <label>API URL</label>
+                    <input type="url" name="api_url" class="form-input" required placeholder="https://api.example.com">
+                </div>
+                <div class="form-group">
+                    <label>Authentication Type</label>
+                    <select name="auth_type" class="form-select">
+                        <option value="api_key">API Key</option>
+                        <option value="basic">Basic Auth</option>
+                        <option value="oauth2">OAuth 2.0</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>API Key / Secret</label>
+                    <input type="password" name="api_key" class="form-input">
+                </div>
+            </form>
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-secondary" onclick="closeModal()">Cancel</button>
+            <button class="btn btn-primary" onclick="submitIntegration()">Add Integration</button>
+        </div>
+    </div>
+
+    <!-- Notification Panel -->
+    <div class="notification-panel" id="notification-panel">
+        <div class="notification-header">
+            <h3>Notifications</h3>
+            <button class="btn-link" onclick="markAllRead()">Mark all read</button>
+        </div>
+        <div class="notification-list" id="notification-list">
+            <!-- Filled dynamically -->
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="/assets/js/app.js"></script>
+</body>
+</html>
